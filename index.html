@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Frenzy Fuse - 16-Bit Beaver Party Game</title>
+    <style>
+        :root {
+            --river-deep: #13315c;
+            --river-mid: #1d4e89;
+            --panel-bg: #11223d;
+            --panel-border: #3a6ea5;
+            --accent-gold: #ffd700;
+            --accent-red: #ff3b5c;
+            --accent-cyan: #48cae4;
+            --accent-green: #52b788;
+            --accent-purple: #e0aaff;
+            --text-main: #f8f9fa;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--river-deep);
+            color: var(--text-main);
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* =========================================
+           TOP HUD
+           ========================================= */
+        #top-hud {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: var(--panel-bg);
+            border-bottom: 4px solid var(--panel-border);
+            z-index: 10;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+        }
+
+        .hud-box {
+            background: #0a1628;
+            border: 2px solid #3a6ea5;
+            border-radius: 8px;
+            padding: 5px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .hud-label {
+            font-size: 10px;
+            color: #90e0ef;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        #category-display {
+            font-size: clamp(13px, 2.2vw, 17px);
+            color: #ffffff;
+            text-shadow: 2px 2px 0 #000;
+            line-height: 1.25;
+        }
+
+        #mode-badge {
+            border-color: #48cae4;
+        }
+
+        #mode-hud-text {
+            font-size: 12px;
+            color: var(--accent-cyan);
+        }
+
+        #fuse-rule-badge {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            border-color: #b58300;
+            background: #241b05;
+        }
+
+        #current-fuse-cap {
+            font-size: 16px;
+            color: var(--accent-gold);
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        .hud-btn {
+            background: #1b3b6f;
+            color: var(--text-main);
+            border: 2px solid #48cae4;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 11px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.15s;
+        }
+
+        .hud-btn:hover {
+            background: #274c8a;
+        }
+
+        .hud-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* =========================================
+           RIVER ARENA CANVAS & OVERLAYS
+           ========================================= */
+        #canvas-wrapper {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+            background: var(--river-deep);
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        #used-words-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            max-width: 240px;
+            max-height: 110px;
+            overflow-y: auto;
+            background: rgba(10, 22, 40, 0.85);
+            border: 2px solid #3a6ea5;
+            border-radius: 8px;
+            padding: 7px;
+            pointer-events: none;
+        }
+
+        #used-words-title {
+            font-size: 10px;
+            color: #90e0ef;
+            margin-bottom: 5px;
+        }
+
+        #used-words-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .used-word-chip {
+            font-size: 10px;
+            background: #1b3b6f;
+            color: #caf0f8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #48cae4;
+        }
+
+        /* Dramatic Rarity Callout Banner */
+        #rarity-banner {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.92);
+            background: rgba(9, 19, 36, 0.96);
+            border: 3px solid var(--accent-gold);
+            border-radius: 10px;
+            padding: 9px 16px;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+            z-index: 12;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.8);
+            min-width: 265px;
+            max-width: 92%;
+        }
+
+        #rarity-banner.show {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* Bold Red Top-Center NEW CATEGORY Banner */
+        #new-category-banner {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.8);
+            background: linear-gradient(180deg, #ff2a4b 0%, #a8001c 100%);
+            border: 4px solid #ffd166;
+            border-radius: 10px;
+            padding: 10px 26px;
+            color: #ffffff;
+            font-size: clamp(18px, 3.2vw, 28px);
+            font-weight: bold;
+            letter-spacing: 3px;
+            text-shadow: 3px 3px 0 #3b0008, 0 0 14px rgba(255, 255, 255, 0.7);
+            box-shadow: 0 8px 26px rgba(255, 25, 60, 0.75), 0 0 0 3px #2b0006;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 25;
+            white-space: nowrap;
+        }
+
+        #new-category-banner.show {
+            animation: newCatPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes newCatPulse {
+            0% { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(0.75); }
+            14% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.08); }
+            28% { opacity: 1; transform: translateX(-50%) translateY(0) scale(0.98); }
+            45% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.04); }
+            82% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.92); }
+        }
+
+        #rarity-answer-line {
+            font-size: 11px;
+            color: #ade8f4;
+            margin-bottom: 4px;
+        }
+
+        #rarity-title-line {
+            font-size: clamp(13px, 2.2vw, 17px);
+            font-weight: bold;
+            margin-bottom: 4px;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        #rarity-effect-line {
+            font-size: 11px;
+            color: #ffffff;
+        }
+
+        #rarity-legend-drawer {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(10, 22, 40, 0.95);
+            border: 2px solid #48cae4;
+            border-radius: 8px;
+            padding: 10px 12px;
+            z-index: 15;
+            font-size: 11px;
+            line-height: 1.55;
+            max-width: 295px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+        }
+
+        #rarity-legend-drawer.hidden {
+            display: none;
+        }
+
+        /* =========================================
+           BOTTOM INPUT BAR
+           ========================================= */
+        #bottom-bar {
+            background: var(--panel-bg);
+            border-top: 4px solid var(--panel-border);
+            padding: 9px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            z-index: 10;
+        }
+
+        #turn-indicator {
+            font-size: clamp(12px, 1.9vw, 15px);
+            color: #ade8f4;
+            text-align: center;
+        }
+
+        #autocomplete-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            max-width: 580px;
+            min-height: 28px;
+        }
+
+        #autocomplete-bar.hidden {
+            display: none;
+        }
+
+        .ac-chip {
+            background: #0a1628;
+            color: #caf0f8;
+            border: 2px solid #3a6ea5;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: transform 0.08s, border-color 0.12s, background 0.12s;
+        }
+
+        .ac-chip:hover {
+            border-color: var(--accent-cyan);
+            background: #142b4d;
+        }
+
+        .ac-chip.selected {
+            background: #1d4e89;
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.38);
+            transform: translateY(-1px);
+        }
+
+        .ac-enter-badge {
+            font-size: 9px;
+            background: var(--accent-gold);
+            color: #140e00;
+            padding: 1px 4px;
+            border-radius: 3px;
+        }
+
+        #input-row {
+            display: flex;
+            width: 100%;
+            max-width: 580px;
+            gap: 8px;
+        }
+
+        #answerInput {
+            flex: 1;
+            background: #081221;
+            border: 3px solid #3a6ea5;
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: clamp(14px, 2.2vw, 18px);
+            outline: none;
+            text-transform: uppercase;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        #answerInput:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 12px rgba(72, 202, 228, 0.4);
+        }
+
+        #answerInput:disabled {
+            opacity: 0.45;
+            border-color: #203a61;
+        }
+
+        #answerInput.shake {
+            animation: inputShake 0.28s ease-in-out;
+            border-color: var(--accent-red);
+        }
+
+        @keyframes inputShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+
+        #submit-btn {
+            background: linear-gradient(180deg, #52b788 0%, #2d6a4f 100%);
+            color: #ffffff;
+            border: 3px solid #95d5b2;
+            border-radius: 8px;
+            padding: 0 18px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: clamp(13px, 2vw, 16px);
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1b4332;
+            transition: transform 0.08s;
+        }
+
+        #submit-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1b4332;
+        }
+
+        #submit-btn:disabled {
+            background: #223859;
+            border-color: #385887;
+            color: #6c8ab5;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* =========================================
+           START & GAME OVER OVERLAYS
+           ========================================= */
+        #startOverlay, #gameover-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(8, 19, 36, 0.94);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            z-index: 100;
+            pointer-events: auto;
+            text-align: center;
+            overflow-y: auto;
+        }
+
+        #startOverlay.hidden, #gameover-screen.hidden {
+            display: none !important;
+        }
+
+        .game-title {
+            font-size: clamp(28px, 5.5vw, 48px);
+            color: #ffd166;
+            text-shadow: 4px 4px 0 #6f3e18, 0 0 22px rgba(255, 209, 102, 0.45);
+            margin: 0 0 6px 0;
+            letter-spacing: 3px;
+        }
+
+        .subtitle {
+            font-size: clamp(11px, 1.8vw, 14px);
+            color: var(--accent-cyan);
+            margin-bottom: 14px;
+        }
+
+        .lobby-card {
+            background: #11223d;
+            border: 3px solid #3a6ea5;
+            border-radius: 12px;
+            padding: 16px 18px;
+            max-width: 640px;
+            width: 100%;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+        }
+
+        .lobby-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .pixel-input {
+            background: #081221;
+            border: 2px solid #48cae4;
+            border-radius: 6px;
+            padding: 8px 10px;
+            color: var(--accent-gold);
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 14px;
+            text-transform: uppercase;
+            outline: none;
+        }
+
+        .pixel-cta {
+            background: linear-gradient(180deg, #ffd166 0%, #f77f00 100%);
+            color: #1c1000;
+            border: 4px solid #fff3b0;
+            border-radius: 10px;
+            padding: 14px 20px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: clamp(14px, 2.2vw, 18px);
+            cursor: pointer;
+            box-shadow: 0 5px 0 #8a4b00;
+            transition: transform 0.1s;
+            width: 100%;
+        }
+
+        .pixel-cta.green-cta {
+            background: linear-gradient(180deg, #52b788 0%, #2d6a4f 100%);
+            color: #ffffff;
+            border-color: #b7e4c7;
+            box-shadow: 0 5px 0 #1b4332;
+            font-size: clamp(15px, 2.4vw, 20px);
+            padding: 16px 20px;
+        }
+
+        .pixel-cta:hover {
+            filter: brightness(1.07);
+        }
+
+        .pixel-cta:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #8a4b00;
+        }
+
+        .pixel-cta.green-cta:active {
+            box-shadow: 0 2px 0 #1b4332;
+        }
+
+        .passplay-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            border-top: 2px solid #1d3b66;
+            padding-top: 12px;
+        }
+
+        .small-btn {
+            background: #1d4e89;
+            color: #fff;
+            border: 2px solid #48cae4;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+            transition: transform 0.08s, background 0.15s;
+        }
+
+        .small-btn:hover {
+            background: #2866b0;
+        }
+
+        .small-btn:active {
+            transform: scale(0.96);
+        }
+
+        .small-btn.gold {
+            background: #b58300;
+            border-color: #ffd700;
+            color: #140e00;
+        }
+
+        .rules-compact {
+            background: #0a1628;
+            border: 2px solid #2b4c7e;
+            border-radius: 8px;
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 11px;
+            line-height: 1.55;
+            color: #caf0f8;
+        }
+
+        #winner-trophy {
+            font-size: 46px;
+            margin-bottom: 6px;
+        }
+
+        #winner-text {
+            font-size: clamp(22px, 4.2vw, 34px);
+            color: var(--accent-gold);
+            text-shadow: 3px 3px 0 #000;
+            margin-bottom: 10px;
+        }
+
+        #victory-stage-box {
+            background: #0a1628;
+            border: 4px solid var(--accent-gold);
+            border-radius: 12px;
+            padding: 8px;
+            margin-bottom: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 215, 0, 0.25);
+            max-width: 94vw;
+        }
+
+        #victory-canvas {
+            display: block;
+            width: min(460px, 86vw);
+            height: 240px;
+            border-radius: 8px;
+            image-rendering: pixelated;
+        }
+
+        #victory-caption {
+            font-size: 11px;
+            color: #ffd166;
+            margin-top: 6px;
+        }
+
+        #stats-summary {
+            font-size: 13px;
+            color: #ade8f4;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Top HUD -->
+    <div id="top-hud">
+        <div class="hud-box" style="flex: 1; min-width: 195px;">
+            <span class="hud-label">PROMPT QUESTION</span>
+            <span id="category-display">READY ON THE RIVER...</span>
+        </div>
+
+        <div class="hud-box" id="mode-badge">
+            <span class="hud-label">GAME MODE</span>
+            <span id="mode-hud-text">SOLO VS BOTS</span>
+        </div>
+
+        <div class="hud-box" id="fuse-rule-badge" title="Timer before the Big Wood slams!">
+            <span class="hud-label">LOG TIMER</span>
+            <span id="current-fuse-cap">15.0s</span>
+        </div>
+
+        <button id="guide-btn" class="hud-btn" type="button" onclick="window.toggleTiersDrawer()">📊 TIERS</button>
+        <button id="mute-btn" class="hud-btn" type="button" onclick="window.toggleMuteAudio()">🔊 SFX</button>
+    </div>
+
+    <!-- Main River Canvas -->
+    <div id="canvas-wrapper">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Used Answers Chip Tracker -->
+        <div id="used-words-panel">
+            <div id="used-words-title">USED ANSWERS (LOCKED THIS CATEGORY)</div>
+            <div id="used-words-list"></div>
+        </div>
+
+        <!-- Glowing Red Top-Center NEW CATEGORY Banner -->
+        <div id="new-category-banner">NEW CATEGORY</div>
+
+        <!-- Rarity Tier Callout Banner -->
+        <div id="rarity-banner">
+            <div id="rarity-answer-line">BEAVER TYPED: "TABBY"</div>
+            <div id="rarity-title-line">100% — SLOW AND BLIND TYPER</div>
+            <div id="rarity-effect-line">NEXT LOG TIMER: 15.0s | SELF-PENALTY: 10.0s NEXT TURN!</div>
+        </div>
+
+        <!-- Collapsible Rarity Tiers Legend -->
+        <div id="rarity-legend-drawer" class="hidden">
+            <div style="color:#ffd700; margin-bottom:4px; border-bottom:1px solid #3a6ea5; padding-bottom:3px;">RARITY &amp; BIG WOOD TIMER</div>
+            <div><span style="color:#ff5959;">100% SLOW &amp; BLIND:</span> Next 15s (You: 10s next!)</div>
+            <div><span style="color:#ff9f43;">75% SLOW TYPER:</span> Next timer 12.5s</div>
+            <div><span style="color:#54a0ff;">50% NORMAL:</span> Next timer 10.0s</div>
+            <div><span style="color:#48cae4;">25% ONE IN A FUSE:</span> Next timer 7.5s</div>
+            <div><span style="color:#e0aaff;">1% ONE IN A FRENZY:</span> Next timer 5.0s!</div>
+        </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="bottom-bar">
+        <div id="turn-indicator">PRESS PLAY NOW OR ENTER TO START!</div>
+        <div id="autocomplete-bar" class="hidden"></div>
+        <div id="input-row">
+            <input type="text" id="answerInput" placeholder="TYPE YOUR ANSWER..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="32" disabled>
+            <button id="submit-btn" type="button" onclick="window.handleHumanSubmit()" disabled>SUBMIT</button>
+        </div>
+    </div>
+
+    <!-- Start Overlay (z-index: 100, pointer-events: auto) -->
+    <div id="startOverlay">
+        <h1 class="game-title">FRENZY FUSE</h1>
+        <div class="subtitle">16-BIT BEAVER PARTY BATTLE • 2 HEARTS • THE BIG WOOD WATCHES</div>
+
+        <div class="lobby-card">
+            <div class="lobby-row">
+                <label for="player-name-input" style="font-size:12px; color:#90e0ef;">YOUR BEAVER NAME:</label>
+                <input type="text" id="player-name-input" class="pixel-input" value="YOU" maxlength="10" style="width:150px;">
+            </div>
+
+            <!-- Primary Instant Start Button -->
+            <button id="play-now-btn" type="button" class="pixel-cta green-cta" onclick="window.startSoloGame()">▶ PLAY NOW (VS 3 BEAVER BOTS)</button>
+
+            <!-- Local Pass & Play on 1 Keyboard & Watch Mode -->
+            <div class="passplay-group">
+                <span style="width:100%; font-size:11px; color:#ffd166;">OR LOCAL PASS &amp; PLAY / SPECTATE:</span>
+                <button type="button" class="small-btn gold" onclick="window.startPassAndPlay(2)">👥 2 FRIENDS</button>
+                <button type="button" class="small-btn gold" onclick="window.startPassAndPlay(3)">👥 3 FRIENDS</button>
+                <button type="button" class="small-btn gold" onclick="window.startPassAndPlay(4)">👥 4 FRIENDS</button>
+                <button type="button" class="small-btn" onclick="window.startBotOnlyGame()">🤖 BEAVER BOT ONLY</button>
+            </div>
+
+            <div class="rules-compact">
+                <div>🪵 <strong>THE BIG WOOD:</strong> Turns to stare at whoever's turn it is. Run out of time and it <strong>SLAMS YOUR HEAD</strong> (-1 ❤️)! Each beaver has <strong>2 HEARTS</strong> (-2 ❤️ = OUT!).</div>
+                <div>🚫 <strong>STRICT RULES:</strong> Off-topic answers are rejected! No duplicate answers until <strong>NEW CATEGORY</strong>!</div>
+                <div>⚡ <strong>RARITY SCALING:</strong> <strong>100%</strong> Slow &amp; Blind (Next 15s, You: 10s next!) • <strong>75%</strong> Slow (12.5s) • <strong>50%</strong> Normal (10s) • <strong>25%</strong> One in a Fuse (7.5s) • <strong>1%</strong> One in a Frenzy (5.0s!).</div>
+                <div style="color:#ffd166; margin-top:4px;">💡 TIP: Click the screen once or press <strong>ENTER</strong> / <strong>SPACE</strong> to jump straight in!</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="hidden">
+        <div id="winner-trophy">🏆</div>
+        <div id="winner-text">BEAVER WINS!</div>
+        <div id="victory-stage-box">
+            <canvas id="victory-canvas" width="460" height="240"></canvas>
+            <div id="victory-caption">🦫 VICTORY PODIUM: 1ST PLACE EATS 2ND'S LOG, 3RD'S LOG &amp; ITS OWN TALL LOG! 🪵</div>
+        </div>
+        <div id="stats-summary">Questions Survived: 0 | Answers Passed: 0</div>
+        <button id="restart-btn" type="button" class="pixel-cta" style="max-width:340px;" onclick="window.returnToStartMenu()">↻ PLAY AGAIN</button>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * FRENZY FUSE - 100% Self-Contained Vanilla JS 16-Bit Beaver Party Game
+ * ============================================================================
+ */
+// ... existing code ... -->
